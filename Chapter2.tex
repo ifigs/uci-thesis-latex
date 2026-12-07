@@ -129,12 +129,19 @@ If the first column contains row headers, use \verb|\tagpdfsetup{table/header-co
 
 \section{Math Equations}
 
-\TeX{} Live 2025 with the LuaLaTeX compiler auto tags math equations as “Formula” and attaches the corresponding MathML to the PDF. Compatible PDF viewers, such as Adobe Acrobat, can use this MathML to make equations available to assistive technologies such as screen readers. Associated MathML files can appear in Acrobat’s Attachments panel.
+\TeX{} Live 2025 and 2026 with the LuaLaTeX compiler auto tags math equations as “Formula” and attaches the corresponding MathML to the PDF. Compatible PDF viewers, such as Adobe Acrobat, can use this MathML to make equations available to assistive technologies such as screen readers. Associated MathML files can appear in Acrobat’s Attachments panel.
 $$ \int_1^{12} \frac{x^2}{5 - \sqrt{5}} \,dx $$
 
 Equations can also be numbered with a label.
-\begin{equation}\label{eqn:einstein}
+% Use gather instead of equation for numbered equations. Equations look the
+% same, but PDF tagging is better. On TeX Live 2026 with
+% math/setup={mathml-SE}, the equation number is tagged inside the MathML as a
+% table cell. gather builds that table, but equation does not, so its number is
+% dropped from the tags (tagpdf warning "Structure ... has 1 kids but no
+% parent"). With the fleqn documentclass option, equation can also fail to compile.
+% See https://github.com/latex3/tagging-project/issues/1696
+\begin{gather}\label{eqn:einstein}
 E=mc^2
-\end{equation}
+\end{gather}
 Then we can refer to \autoref{eqn:einstein}.
 

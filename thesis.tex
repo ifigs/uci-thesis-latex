@@ -17,8 +17,10 @@
     % tagging can be set to 'off' for use when drafting, but must be set to 'on' to turn on tagged PDF output
     % tagging must be on for submitting to the library
     tagging-setup={
-        math/setup={mathml-SE,mathml-AF}
+        math/setup={mathml-SE}
     }, % math tagging setup
+    % mathml-SE is preferred for better accessibility and PDF reader compatibility.
+    % If you encounter mathml-SE-related compilation errors, switch to mathml-AF as a temporary workaround.
     pdfstandard=ua-2, % declares PDF/UA-2 as the target accessibility standard
     lang=en-US % sets the document language for PDF readers
 }
@@ -154,9 +156,9 @@
 
 % References should be formatted in style most common in discipline
 %Work with your faculty advisor to determine your citation style (Chicago, APA, MLA.) – any style is accepted, just be consistent.
-% abbrv is a suggestion.
+% abbrv or apalike are suggestions.
 % ACM-Reference-Format is an option for scholars who publish in ACM venues; that reference-format file is available separately (not bundled with this template). Other venues may use other formats.
-\bibliographystyle{abbrv}
+\bibliographystyle{apalike}
 \bibliography{references}
 \end{spacing}    
 % You may have one all-encompassing Reference section at the end of your paper, or individual Reference sections at the end of each chapter. Choose one.
@@ -168,10 +170,8 @@
 %\captionsetup[table]{list=no}
 
 
-
 %% Overleaf tagging note: putting these here causes an issue with how the captions interact with the LOF/LOT contents pages. causes warnings
 % The warnings come from the caption package's \addcontentsline{lof/lot} call interacting with tagpdf 0.99q
-
 
 
 % If you have an appendix, it should come after the references.

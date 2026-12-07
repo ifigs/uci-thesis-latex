@@ -8,6 +8,13 @@
 % Disclaimer: provided without any guarantees.
 %
 % Changelog:
+% Dec 5, 2026:  Chapter-level section closing now uses the kernel socket
+%               \UseTaggingSocket{sec/end}{0} (0 = chapter level) on TeX Live 2026,
+%               and falls back to \tagtool{sec-stop=chapter} on TeX Live 2025,
+%               based on the LaTeX format date, so the class works on both.
+%               Updated mathml \DocumentMetadata setup. Added actualtext to the
+%               title page and abstract header <P>s so screen readers don't read
+%               the line-broken text glued together, and cleaned up some other tags.
 % Nov 9, 2026:  Made \Thesistitle title case rather than all caps, to adhere
 %               to the UCI thesis manual. Improved chapter heading text to not 
 %               hyphenate words as much for longer headings. 
@@ -22,7 +29,7 @@
 %               2025+ and LuaLaTeX. Renamed \documenttitle -> \documenttype.
 
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{ucithesis}[2026/07/31 UCI Thesis class]
+\ProvidesClass{ucithesis}[2026/12/05 UCI Thesis class]
 
 \LoadClassWithOptions{report}
 \RequirePackage[hmargin={1in,1in},vmargin={1in,1in}]{geometry}
@@ -91,6 +98,30 @@
 % "Destination has no related structure" warning).      
 \newcounter{ucipreliminarydest}     
 
+% \uci@actualtext[<sep>]{<macro>}{<text>} stores <text>, fully expanded, in
+% <macro> for use as a structure's actualtext. Lines broken with \\ leave no
+% space characters in the PDF text, so screen readers hear the lines glued
+% together ("ChairAssistant Professor B"). Each \\ inside <text> becomes
+% <sep> (default: a space). Runs of spaces (e.g. from line breaks and
+% indentation in \othercommitteemembers) are collapsed to one, and leading
+% and trailing spaces are removed.
+\ExplSyntaxOn
+\newcommand{\uci@actualtext}[3][\space]{
+  \group_begin:
+    \def\\{#1}
+    \protected@edef\l_tmpa_tl{#3}
+    \regex_replace_all:nnN { \s+ } { \  } \l_tmpa_tl
+    \tl_trim_spaces:N \l_tmpa_tl
+    \tl_gset_eq:NN #2 \l_tmpa_tl
+  \group_end:
+}
+
+% \Documenttype in capitals, as plain characters. Unlike \MakeUppercase this
+% expands when written to the .toc file, so the TOC entry, its tag text and
+% the bookmark all get "DISSERTATION" with no \texorpdfstring needed.
+\cs_new:Npn \uci@DocumenttypeUpper { \text_uppercase:n { \Documenttype } }
+\ExplSyntaxOff
+
 \newcommand{\thesistitlepage}
 {
     \vspace*{0.5in}
@@ -103,7 +134,7 @@
 	\tagstructbegin{tag=Sect}%
 	\uci@chap@sect@opentrue
 	\begin{center}
-		\tagstructbegin{tag=P}
+		\tagstructbegin{tag=P,actualtext={University of California, Irvine}}
 		\tagmcbegin{tag=P}
 		  UNIVERSITY OF CALIFORNIA, \\
 		  IRVINE \\
@@ -120,7 +151,10 @@
 		\tagstructend
 		\vspace{0.15in}
         %"Dissertation" for PhD, "Thesis" for master's
-        \tagstructbegin{tag=P}
+        \uci@actualtext\uci@degreetext{\Documenttype\space submitted in
+          partial satisfaction of the requirements for the degree of
+          \Degreename\space in \Degreefield\space by \Authorname}%
+        \tagstructbegin{tag=P,actualtext=\uci@degreetext}
 		\tagmcbegin{tag=P}
 		  \MakeUppercase{\Documenttype} \\
 		\vspace{0.4in}
@@ -139,7 +173,11 @@
 	\end{center}
     \vspace{1in}
     \begin{flushright}
-            \tagstructbegin{tag=P}
+            % Read as one sentence, with each \\ in \othercommitteemembers
+            % as a comma.
+            \uci@actualtext[,\space]\uci@committeetext{\Documenttype\space
+              Committee: \Committeechair, Chair, \Othercommitteemembers}%
+            \tagstructbegin{tag=P,actualtext=\uci@committeetext}
             \tagmcbegin{tag=P}
             \Documenttype \;Committee: \\
             \Committeechair, Chair \\
@@ -162,8 +200,7 @@
 \newcommand{\copyrightpage}
 {
     \thispagestyle{empty}
-    \rule{0in}{0in}
-    \protect\vfill
+    \vspace*{\fill}
     \begin{center}
         \Copyrightdeclaration
     \end{center}
@@ -282,7 +319,12 @@
 	\clearpage
 	\prelimsection{ABSTRACT OF THE \MakeUppercase{\Documenttype}} 
 	\vspace{0.2in}
-	\tagstructbegin{tag=P}
+	% The \par line breaks below leave no space characters in the PDF text
+	% either, so this <P> gets an actualtext too (see \uci@actualtext).
+	\uci@actualtext\uci@abstracttext{\Thesistitle. By \Authorname.
+	  \Degreename\space in \Degreefield. University of California, Irvine,
+	  \Degreeyear. \Committeechair, Chair.}%
+	\tagstructbegin{tag=P,actualtext=\uci@abstracttext}
 	\tagmcbegin{tag=P}
 	{
         \centering
@@ -372,7 +414,6 @@
     \vspace{40pt}%
     \uci@pagecolumnlabel%
     \@starttoc{lof}%
-
 }
 
 \renewcommand{\listoftables}{%
@@ -455,7 +496,7 @@
 	\fi
 	\clearpage
 	\phantomsection
-	\addcontentsline{toc}{chapter}{ABSTRACT OF THE \texorpdfstring{\MakeUppercase{\Documenttype}}{\Documenttype}}
+	\addcontentsline{toc}{chapter}{ABSTRACT OF THE \uci@DocumenttypeUpper}
 	\abstractpage
 	\clearpage
 	\setcounter{page}{1}
@@ -550,12 +591,23 @@
 \newif\ifuci@chap@sect@open
 \uci@chap@sect@openfalse
 
+% Close any open auto-Sect (sections, subsections, etc.) down to chapter
+% level. The API for this changed between TeX Live releases:
+%   - TeX Live 2026 (LaTeX 2025-11-01 or newer): the kernel socket
+%     \UseTaggingSocket{sec/end}{0}, where 0 is the chapter level.
+%     \tagtool{sec-stop=...} no longer works here.
+%   - TeX Live 2025 (older LaTeX): the latex-lab key \tagtool{sec-stop=chapter}.
+%     The sec/end socket does not work here.
+% The choice is made once, when the class loads, from the format date.
+\IfFormatAtLeastTF{2025-11-01}
+  {\newcommand{\uci@closesections}{\UseTaggingSocket{sec/end}{0}}}
+  {\newcommand{\uci@closesections}{\tagtool{sec-stop=chapter}}}
+
 \newcommand{\uci@chapter}[1]{%
   \clearpage%
   % Close any open auto-Sect from previous chapter content (sections,
-  % subsections, etc.) down to chapter level using latex-lab's public
-  % \tagtool API. Then bump the para-end counter for each closed level.
-  \par\tagtool{sec-stop=chapter}%
+  % subsections, etc.) down to chapter level (see \uci@closesections).
+  \par\uci@closesections%
   % Close the previous chapter's manual <Sect> wrapper, if open.
   \ifuci@chap@sect@open
     \tagstructend%
@@ -588,7 +640,7 @@
 \newcommand{\uci@appendixchapter}[1]{%
   \clearpage%
   % Same section-close logic as \uci@chapter for the appendix chapter.
-  \par\tagtool{sec-stop=chapter}%
+  \par\uci@closesections%
   % Close the previous chapter's manual <Sect> wrapper, if open.
   \ifuci@chap@sect@open
     \tagstructend%
@@ -671,7 +723,7 @@
     \renewcommand\bibsection{%
       \clearpage
       % Close any open auto-Sect from the previous chapter.
-      \par\tagtool{sec-stop=chapter}%
+      \par\uci@closesections%
       % Close the previous chapter's manual <Sect> wrapper, if open.
       \ifuci@chap@sect@open
         \tagstructend%
